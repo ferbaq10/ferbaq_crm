@@ -47,6 +47,15 @@ class Project(BaseModel):
         verbose_name="Célula de trabajo"
     )
 
+    # Células adicionales (aparte de la dueña `work_cell`) que también pueden
+    # usar el proyecto al crear oportunidades. Vacío = comportamiento de siempre.
+    shared_work_cells = models.ManyToManyField(
+        WorkCell,
+        blank=True,
+        related_name='shared_projects',
+        verbose_name="Células con acceso"
+    )
+
     class Meta:
         db_table = 'project_projects'
         verbose_name = "Proyecto"

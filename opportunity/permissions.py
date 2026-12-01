@@ -1,6 +1,7 @@
 from rest_framework.permissions import BasePermission
 from users.models import RoleScope
 from users.services.access import resolve_scope
+from project.services.work_cell_scope import user_in_opportunity_cell
 
 class CanAccessOpportunity(BasePermission):
     def has_object_permission(self, request, view, obj):
@@ -15,6 +16,5 @@ class CanAccessOpportunity(BasePermission):
             return obj.agent_id == user.id
         if scope == RoleScope.WORKCELL:
             # evita consultas N+1 si no tienes prefetched: usa IDs
-            return obj.project and obj.project.work_cell and \
-                   obj.project.work_cell.users.filter(id=user.id).exists()
+            return user_in_opportunity_cell(user, obj)
         return False

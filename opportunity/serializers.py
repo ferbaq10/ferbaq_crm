@@ -78,6 +78,19 @@ class OpportunitySerializer(serializers.ModelSerializer):
         read_only=True
     )
     documents = OpportunityDocumentSerializer(many=True, read_only=True)
+    work_cell_name = serializers.SerializerMethodField()
+    udn_name = serializers.SerializerMethodField()
+
+    def _celula(self, obj):
+        return obj.work_cell or getattr(obj.project, 'work_cell', None)
+
+    def get_work_cell_name(self, obj):
+        cell = self._celula(obj)
+        return cell.name if cell else None
+
+    def get_udn_name(self, obj):
+        cell = self._celula(obj)
+        return cell.udn.name if cell and cell.udn_id else None
 
     class Meta:
         model = Opportunity
@@ -88,7 +101,8 @@ class OpportunitySerializer(serializers.ModelSerializer):
             'project', 'opportunityType', 'closing_percentage',
             'finance_opportunity', 'is_removed', 'documents',
             'agent', 'client', 'lost_opportunity', 'date_limit_send',
-            'number_items', 'order_closing_date'
+            'number_items', 'order_closing_date',
+            'work_cell_name', 'udn_name'
         ]
         read_only_fields = ['created', 'modified']
 

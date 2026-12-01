@@ -5,6 +5,7 @@ from activity_log.models import ActivityLog
 from activity_log.services.interfaces import AbstractActivityLogFactory
 from client.models import Client
 from opportunity.services.base import BaseService
+from project.services.work_cell_scope import project_fk_access_q
 
 
 class ActivityLogService(AbstractActivityLogFactory, BaseService):
@@ -48,5 +49,5 @@ class ActivityLogService(AbstractActivityLogFactory, BaseService):
             optimized_clients
         )
         return self.add_filter_by_rol(user, queryset,
-                                      workcell_filter_field="project__work_cell__users",
-                                      owner_field="project__work_cell__users")
+                                      workcell_q=project_fk_access_q,
+                                      owner_q=project_fk_access_q)
