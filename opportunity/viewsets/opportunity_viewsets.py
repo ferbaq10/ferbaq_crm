@@ -10,7 +10,6 @@ from rest_framework.response import Response
 
 from catalog.viewsets.base import CachedViewSet
 from core.di import injector
-from opportunity.filters import OpportunityFilter
 from opportunity.models import Opportunity, CommercialActivity
 from opportunity.permissions import CanAccessOpportunity
 from opportunity.serializers import (
@@ -18,6 +17,7 @@ from opportunity.serializers import (
     CommercialActivitySerializer
 )
 from opportunity.services.opportunity_service import OpportunityService
+from project.services.work_cell_scope import user_in_opportunity_cell
 from users.models import RoleScope
 from users.services.access import resolve_scope
 
@@ -65,8 +65,7 @@ class OpportunityViewSet(CachedViewSet):
         if scope == RoleScope.OWNED and obj.agent_id == user.id:
             return obj
         if scope == RoleScope.WORKCELL:
-            wc = getattr(getattr(obj, 'project', None), 'work_cell', None)
-            if wc and wc.users.filter(id=user.id).exists():
+            if user_in_opportunity_cell(user, obj):
                 return obj
         raise PermissionDenied('No tienes permisos para esta oportunidad.')
 
@@ -77,8 +76,7 @@ class OpportunityViewSet(CachedViewSet):
         if scope == RoleScope.OWNED and obj.agent_id == self.request.user.id:
             return obj
         if scope == RoleScope.WORKCELL:
-            wc = getattr(getattr(obj, 'project', None), 'work_cell', None)
-            if wc and wc.users.filter(id=self.request.user.id).exists():
+            if user_in_opportunity_cell(self.request.user, obj):
                 return obj
         raise PermissionDenied('No tienes permisos para esta oportunidad.')
 
@@ -97,24 +95,16 @@ class OpportunityViewSet(CachedViewSet):
             else self.write_serializer_class
         )
 
-
     def get_actives_queryset(self, request):
         # si esta función solo se usa para listados “activos”
         user = request.user
-        queryset = self.opportunity_service.get_filtered_queryset(user).filter(is_removed=False)
-
-        filterset = OpportunityFilter(request.query_params, queryset=queryset)
-        if not filterset.is_valid():
-            return Response(filterset.errors, status=400)
-
-        queryset = filterset.qs
-
-        return queryset
+        return self.opportunity_service.get_filtered_queryset(user).filter(is_removed=False)
 
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
         try:
+            user = request.user
             serializer = self.get_serializer(data=request.data, partial=True)
             serializer.is_valid(raise_exception=True)
 

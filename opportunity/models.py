@@ -1,7 +1,7 @@
 from django.db import models
 from simple_history.models import HistoricalRecords
 
-from catalog.models import StatusOpportunity, City, Currency, BaseModel, OpportunityType, LostOpportunityType
+from catalog.models import StatusOpportunity, City, Currency, BaseModel, OpportunityType, LostOpportunityType, WorkCell
 from client.models import Client
 from contact.models import Contact
 from project.models import Project
@@ -55,6 +55,17 @@ class Opportunity(BaseModel):
     project = models.ForeignKey(
         Project,
         on_delete=models.DO_NOTHING
+    )
+
+    # Célula a la que pertenece esta oportunidad (define su UDN, su carpeta de
+    # SharePoint y quién la ve). Nula = se usa la célula del proyecto.
+    work_cell = models.ForeignKey(
+        WorkCell,
+        blank=True,
+        null=True,
+        on_delete=models.DO_NOTHING,
+        related_name='opportunities',
+        verbose_name="Célula de trabajo"
     )
 
     opportunityType = models.ForeignKey(

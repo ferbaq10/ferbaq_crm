@@ -18,6 +18,11 @@ from opportunity.models import Opportunity, FinanceOpportunity, OpportunityDocum
 from opportunity.services.base import BaseService
 from opportunity.services.interfaces import AbstractFinanceOpportunityFactory
 from opportunity.tasks import upload_to_sharepoint_db, delete_file_from_sharepoint_db
+from project.services.work_cell_scope import (
+    opportunity_access_q,
+    effective_work_cell,
+    resolve_work_cell,
+)
 from purchase.models import PurchaseStatus
 
 T = TypeVar('T')
@@ -46,6 +51,7 @@ class OpportunityService(BaseService):
                 'project__specialty',
                 'project__subdivision__division',
                 'project__work_cell__udn',
+                'work_cell__udn',
                 'opportunityType',
                 'client__city',
                 'client__business_group',
@@ -81,7 +87,8 @@ class OpportunityService(BaseService):
         return self.add_filter_by_rol(
             user,
             self.get_prefetched_queryset(),
-            owner_field='agent'
+            owner_field='agent',
+            workcell_q=opportunity_access_q
         )
 
     def get_filtered_queryset(self, user):
@@ -114,8 +121,16 @@ class OpportunityService(BaseService):
     def process_create(self, serializer, request, files=None) -> Opportunity:
         serializer.validated_data["date_status"] = timezone.now()
 
+        # La oportunidad nace con la célula del vendedor (puede ser la dueña del
+        # proyecto o una de sus células adicionales). Si no tiene acceso, se rechaza.
+        work_cell = resolve_work_cell(
+            request.user,
+            serializer.validated_data.get("project"),
+        )
+
         opportunity = serializer.save(
             agent=request.user,
+            work_cell=work_cell,
             date_status=timezone.now()
         )
 
@@ -136,6 +151,22 @@ class OpportunityService(BaseService):
     # UPDATE
     # =========================================================
 
+    @staticmethod
+    def _work_cell_for_new_project(instance: Opportunity, new_project):
+        """Célula de la oportunidad cuando se le cambia el proyecto: se conserva la
+        actual si el nuevo proyecto también es de esa célula; si no, la del vendedor
+        asignado; y como último recurso la célula dueña del nuevo proyecto."""
+        current = instance.work_cell_id
+        if current is not None:
+            allowed = {new_project.work_cell_id}
+            allowed.update(new_project.shared_work_cells.values_list("pk", flat=True))
+            if current in allowed:
+                return instance.work_cell
+        try:
+            return resolve_work_cell(instance.agent, new_project)
+        except ValidationError:
+            return new_project.work_cell
+
     def process_update(self, serializer, request_data: dict, files=None) -> Opportunity:
         instance: Opportunity = serializer.instance
         validated_data = serializer.validated_data
@@ -146,6 +177,10 @@ class OpportunityService(BaseService):
             validated_data["date_status"] = timezone.now()
 
         finance_data = validated_data.pop("finance_opportunity", {})
+
+        new_project = validated_data.get("project")
+        if new_project is not None and new_project.pk != instance.project_id:
+            validated_data["work_cell"] = self._work_cell_for_new_project(instance, new_project)
 
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
@@ -202,10 +237,11 @@ class OpportunityService(BaseService):
             file_data = file.read()
             file_name = file.name
 
+            cell = effective_work_cell(instance)
             udn_name = (
-                getattr(instance.project, "work_cell", None)
-                and getattr(instance.project.work_cell, "udn", None)
-                and getattr(instance.project.work_cell.udn, "name", None)
+                cell
+                and getattr(cell, "udn", None)
+                and getattr(cell.udn, "name", None)
             )
 
             if not udn_name:

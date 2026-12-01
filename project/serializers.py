@@ -16,6 +16,7 @@ class ProjectSerializer(serializers.ModelSerializer):
     subdivision = SubdivisionSerializer()
     project_status = ProjectStatusSerializer()
     work_cell = WorkCellSerializer()
+    shared_work_cells = WorkCellSerializer(many=True, read_only=True)
 
     # Campo de soft delete heredado de SoftDeletableModel
     is_removed = serializers.BooleanField(required=False)
@@ -27,6 +28,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             'name',
             'latitude',
             'work_cell',
+            'shared_work_cells',
             'longitude',
             'specialty',
             'is_removed',
@@ -43,6 +45,9 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
     subdivision = serializers.PrimaryKeyRelatedField(queryset=Subdivision.objects.all())
     project_status = serializers.PrimaryKeyRelatedField(queryset=ProjectStatus.objects.all())
     work_cell = serializers.PrimaryKeyRelatedField(queryset=WorkCell.objects.all())
+    shared_work_cells = serializers.PrimaryKeyRelatedField(
+        queryset=WorkCell.objects.all(), many=True, required=False
+    )
 
     class Meta:
         model = Project
@@ -51,6 +56,7 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
             'name',
             'latitude',
             'work_cell',
+            'shared_work_cells',
             'longitude',
             'specialty',
             'is_removed',
@@ -107,6 +113,19 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("La descripción debe tener al menos 10 caracteres.")
         return value
 
+    def validate(self, attrs):
+        # La célula dueña no se repite como "adicional" (se ignora en silencio).
+        if 'shared_work_cells' in attrs:
+            owner = attrs.get('work_cell') or getattr(self.instance, 'work_cell', None)
+            vistas, limpias = set(), []
+            for cell in attrs['shared_work_cells']:
+                if (owner is not None and cell.pk == owner.pk) or cell.pk in vistas:
+                    continue
+                vistas.add(cell.pk)
+                limpias.append(cell)
+            attrs['shared_work_cells'] = limpias
+        return attrs
+
     def to_representation(self, instance):
         """Devuelve la representación con objetos anidados aunque sea un serializer de escritura"""
         ret = super().to_representation(instance)
@@ -114,6 +133,7 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
         ret['subdivision'] = SubdivisionSerializer(instance.subdivision).data if instance.subdivision else None
         ret['project_status'] = ProjectStatusSerializer(instance.project_status).data if instance.project_status else None
         ret['work_cell'] = WorkCellSerializer(instance.work_cell).data if instance.work_cell else None
+        ret['shared_work_cells'] = WorkCellSerializer(instance.shared_work_cells.all(), many=True).data
 
         return ret
 

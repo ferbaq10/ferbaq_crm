@@ -3,6 +3,7 @@ from django.db.models import QuerySet
 from opportunity.services.base import BaseService
 from project.models import Project
 from project.services.interfaces import AbstractProjectFactory
+from project.services.work_cell_scope import project_access_q
 
 
 class ProjectService(AbstractProjectFactory, BaseService):
@@ -21,10 +22,10 @@ class ProjectService(AbstractProjectFactory, BaseService):
             'work_cell',
             'work_cell__udn'
         ).prefetch_related(
-            'work_cell__users'
+            'work_cell__users',
+            'shared_work_cells__udn'
         )
 
-        return self.add_filter_by_rol(
-            user, queryset,
-            workcell_filter_field = "work_cell__users",
-            owner_field='work_cell__users')
+        return self.add_filter_by_rol(user, queryset,
+                                      workcell_q=project_access_q,
+                                      owner_q=project_access_q)
