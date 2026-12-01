@@ -1,12 +1,13 @@
 from django.utils.functional import cached_property
 from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from catalog.viewsets.base import CachedViewSet
 from core.di import injector
 from .filters import ContactFilter
 from .models import Contact
-from .serializers import ContactSerializer, ContactWriteSerializer
+from .serializers import ContactSerializer, ContactSimplifySerializer, ContactWriteSerializer
 from .services.contact_service import ContactService
 
 class ContactViewSet(CachedViewSet):
@@ -30,7 +31,13 @@ class ContactViewSet(CachedViewSet):
         user = self.request.user
         return self.contact_service.get_base_queryset(user).distinct()
 
+    def _quiere_lista_simple(self):
+        """?simple=1 pide solo id/nombre/correo/teléfono (sin clientes ni proyectos anidados)."""
+        return self.request.query_params.get('simple') in ('1', 'true', 'True')
+
     def get_serializer_class(self):
+        if self.action == 'actives' and self._quiere_lista_simple():
+            return ContactSimplifySerializer  # lista ligera para los menús desplegables
         if self.action in ['list', 'retrieve']:  # Para GET (lista o detalle)
             return ContactSerializer
         return ContactWriteSerializer  # Para POST, PUT, PATCH, DELETE
@@ -41,9 +48,13 @@ class ContactViewSet(CachedViewSet):
 
         filterset = ContactFilter(request.query_params, queryset=queryset)
         if not filterset.is_valid():
-            return Response(filterset.errors, status=400)
+            raise ValidationError(filterset.errors)
 
         queryset = filterset.qs
+
+        if self._quiere_lista_simple():
+            # Sin los prefetch de clientes/proyectos que la lista ligera no usa.
+            queryset = queryset.prefetch_related(None).select_related(None).order_by('name')
 
         return queryset
 
