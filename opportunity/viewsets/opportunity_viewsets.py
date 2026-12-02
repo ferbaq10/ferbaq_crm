@@ -4,6 +4,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction, IntegrityError
 from django.utils.functional import cached_property
 from rest_framework import status
+from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError, APIException, PermissionDenied, NotFound
 from rest_framework.permissions import IsAuthenticated, DjangoModelPermissions, AllowAny
 from rest_framework.response import Response
@@ -109,6 +110,7 @@ class OpportunityViewSet(CachedViewSet):
             serializer.is_valid(raise_exception=True)
 
             files_documents = request.FILES.getlist('documents')
+            self.opportunity_service.validate_files(files_documents)
 
             opportunity = self.opportunity_service.process_create(serializer, request, files_documents)
 
@@ -141,6 +143,7 @@ class OpportunityViewSet(CachedViewSet):
             serializer.is_valid(raise_exception=True)
 
             files = request.FILES.getlist('documents')
+            self.opportunity_service.validate_files(files)
             print(f"🔍 REQUEST.FILES completo: {request.FILES}")
             print(f"🔍 REQUEST.FILES.keys(): {list(request.FILES.keys())}")
             print(f"🔍 FILES extraídos con getlist('documents'): {files}")
@@ -166,6 +169,22 @@ class OpportunityViewSet(CachedViewSet):
         except Exception as e:
             logger.exception(f"[ERROR - update()]{e}")
             raise APIException('Error interno del servidor.')
+
+    @action(detail=True, methods=['post'], url_path='upload-documents')
+    def upload_documents(self, request, pk=None):
+        """Sube documentos a una oportunidad existente SIN reenviar el formulario.
+        La subida a SharePoint es asíncrona: responde 202 y los documentos aparecen
+        en `GET /opportunities/{id}/` en cuanto el worker termina."""
+        opportunity = self.get_object()
+        files = request.FILES.getlist('documents')
+        if not files:
+            raise ValidationError({'documents': ['Selecciona al menos un archivo.']})
+        self.opportunity_service.validate_files(files)
+        self.opportunity_service.upload_files_related(files, opportunity)
+        return Response(
+            {'queued': len(files), 'files': [f.name for f in files]},
+            status=status.HTTP_202_ACCEPTED,
+        )
 
     @transaction.atomic
     def partial_update(self, request, *args, **kwargs):

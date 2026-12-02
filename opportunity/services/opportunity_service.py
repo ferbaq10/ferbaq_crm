@@ -208,15 +208,30 @@ class OpportunityService(BaseService):
     # FILE VALIDATION
     # =========================================================
 
+    MAX_FILE_SIZE = 4 * 1024 * 1024
+    ALLOWED_EXTENSIONS = ('.pdf', '.doc', '.docx', '.xls', '.xlsx')
+
+    @classmethod
+    def validate_files(cls, files):
+        """Valida todos los archivos antes de guardar nada y devuelve un error claro
+        (en lugar de descartarlos en silencio). Lanza ValidationError si alguno no sirve."""
+        errores = []
+        for file in files or []:
+            if file.size > cls.MAX_FILE_SIZE:
+                errores.append(
+                    f"{file.name}: excede el tamaño permitido (4 MB). "
+                    f"Tamaño: {file.size / 1024 / 1024:.1f} MB."
+                )
+            elif not file.name.lower().endswith(cls.ALLOWED_EXTENSIONS):
+                errores.append(
+                    f"{file.name}: formato no permitido. Solo PDF, Word (.doc, .docx) "
+                    f"y Excel (.xls, .xlsx)."
+                )
+        if errores:
+            raise ValidationError({'documents': errores})
+
     def _validate_file(self, file):
-        max_size = 4 * 1024 * 1024
-        allowed_extensions = ('.pdf', '.docx', '.xlsx')
-
-        if file.size > max_size:
-            raise ValidationError({'documento': 'El archivo excede el tamaño permitido (4 MB).'})
-
-        if not file.name.lower().endswith(allowed_extensions):
-            raise ValidationError({'documento': 'Formato de archivo no permitido.'})
+        self.validate_files([file])
 
     # =========================================================
     # FILE UPLOAD (SEGURO)
