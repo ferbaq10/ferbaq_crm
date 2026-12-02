@@ -120,7 +120,7 @@ class OpportunityViewSet(CachedViewSet):
             return Response(OpportunitySerializer(opportunity).data, status=status.HTTP_200_OK)
 
         except ValidationError as e:
-            logger.exception("[ValidationError - create()] {e}")
+            logger.exception(f"[ValidationError - create()] {e}")
             raise
         except IntegrityError as e:
             logger.exception(f"[IntegrityError - create()] {e}")
@@ -134,7 +134,7 @@ class OpportunityViewSet(CachedViewSet):
 
     @transaction.atomic
     def update(self, request, *args, **kwargs):
-        print("🚀 ENTRANDO AL UPDATE")
+        logger.debug("🚀 ENTRANDO AL UPDATE")
         try:
             user = self.request.user
             instance = self.get_object()
@@ -144,10 +144,10 @@ class OpportunityViewSet(CachedViewSet):
 
             files = request.FILES.getlist('documents')
             self.opportunity_service.validate_files(files)
-            print(f"🔍 REQUEST.FILES completo: {request.FILES}")
-            print(f"🔍 REQUEST.FILES.keys(): {list(request.FILES.keys())}")
-            print(f"🔍 FILES extraídos con getlist('documents'): {files}")
-            print(f"🔍 Cantidad de archivos: {len(files)}")
+            logger.debug(f"🔍 REQUEST.FILES completo: {request.FILES}")
+            logger.debug(f"🔍 REQUEST.FILES.keys(): {list(request.FILES.keys())}")
+            logger.debug(f"🔍 FILES extraídos con getlist('documents'): {files}")
+            logger.debug(f"🔍 Cantidad de archivos: {len(files)}")
 
             opportunity = self.opportunity_service.process_update(serializer, request.data, files)
 
