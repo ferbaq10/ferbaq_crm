@@ -98,6 +98,15 @@ class OpportunityService(BaseService):
             queryset = queryset.filter(created__gte=visible_from)
         return queryset.order_by('-created')
 
+    def get_base_documents_queryset(self, user):
+        """Documentos de las oportunidades que el usuario puede ver (mismo alcance que las oportunidades)."""
+        return OpportunityDocument.objects.filter(
+            opportunity__in=self.get_base_queryset(user).values('pk')
+        )
+
+    def get_filtered_documents_queryset(self, user):
+        return self.get_base_documents_queryset(user).order_by('-uploaded_at')
+
     @staticmethod
     def _visible_from():
         """
