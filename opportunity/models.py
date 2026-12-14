@@ -1,7 +1,7 @@
 from django.db import models
 from simple_history.models import HistoricalRecords
 
-from catalog.models import StatusOpportunity, City, Currency, BaseModel, OpportunityType, LostOpportunityType
+from catalog.models import StatusOpportunity, City, Currency, BaseModel, OpportunityType, LostOpportunityType, WorkCell
 from client.models import Client
 from contact.models import Contact
 from project.models import Project
@@ -21,8 +21,7 @@ class Opportunity(BaseModel):
                                           blank=True, null=True)
     date_reception = models.DateTimeField(blank=True, null=True, verbose_name="Fecha de recepción")
     sent_date = models.DateTimeField(blank=True, null=True, verbose_name="Fecha de enviado")
-    date_limit_send = models.DateTimeField(auto_now_add=True,
-                                           blank=True, null=True, verbose_name="Fecha límite de envío")
+    date_limit_send = models.DateTimeField(blank=True, null=True, verbose_name="Fecha límite de envío")
     date_status = models.DateTimeField(auto_now_add=True, verbose_name="Fecha del estado")
     order_closing_date = models.DateTimeField(blank=True, null=True, verbose_name="Fecha de cierre de orden")
     number_items = models.IntegerField(blank=True, null=True, verbose_name="Número de partidas")
@@ -55,6 +54,17 @@ class Opportunity(BaseModel):
     project = models.ForeignKey(
         Project,
         on_delete=models.DO_NOTHING
+    )
+
+    # Célula a la que pertenece esta oportunidad (define su UDN, su carpeta de
+    # SharePoint y quién la ve). Nula = se usa la célula del proyecto.
+    work_cell = models.ForeignKey(
+        WorkCell,
+        blank=True,
+        null=True,
+        on_delete=models.DO_NOTHING,
+        related_name='opportunities',
+        verbose_name="Célula de trabajo"
     )
 
     opportunityType = models.ForeignKey(

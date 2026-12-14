@@ -4,12 +4,13 @@ from django.db import transaction
 from django.utils.functional import cached_property
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from catalog.viewsets.base import CachedViewSet
 from client.filters import ClientFilter
 from client.models import Client
-from client.serializers import ClientSerializer, ClientWriteSerializer
+from client.serializers import ClientSerializer, ClientSimplifySerializer, ClientWriteSerializer
 from client.services.client_service import ClientService
 from core.di import injector
 
@@ -28,8 +29,14 @@ class ClientViewSet(CachedViewSet):
         return injector.get(ClientService)
 
 
+    def _quiere_lista_simple(self):
+        """?simple=1 pide solo id/RFC/empresa (sin ciudad, grupo ni proyectos anidados)."""
+        return self.request.query_params.get('simple') in ('1', 'true', 'True')
+
     def get_serializer_class(self):
         """Usar serializer correcto según la acción"""
+        if self.action == 'actives' and self._quiere_lista_simple():
+            return ClientSimplifySerializer  # lista ligera para los menús desplegables
         if self.action in ['list', 'retrieve']:
             return ClientSerializer
         return ClientWriteSerializer
@@ -46,9 +53,12 @@ class ClientViewSet(CachedViewSet):
         filterset = ClientFilter(request.query_params, queryset=queryset)
 
         if not filterset.is_valid():
-            return Response(filterset.errors, status=400)
+            raise ValidationError(filterset.errors)
 
         queryset = filterset.qs
+
+        if self._quiere_lista_simple():
+            queryset = queryset.prefetch_related(None).select_related(None).order_by('company')
 
         return queryset
 

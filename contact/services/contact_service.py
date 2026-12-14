@@ -6,6 +6,7 @@ from contact.models import Contact
 from contact.services.interfaces import AbstractContactFactory
 from opportunity.services.base import BaseService
 from project.models import Project
+from project.services.work_cell_scope import contact_access_q
 
 
 class ContactService(AbstractContactFactory, BaseService):
@@ -44,8 +45,8 @@ class ContactService(AbstractContactFactory, BaseService):
         return self.add_filter_by_rol(
             user,
             queryset,
-            workcell_filter_field="clients__projects__work_cell__users",
-            owner_field="clients__projects__work_cell__users"
+            workcell_q=contact_access_q,
+            owner_q=contact_access_q
         )
 
 

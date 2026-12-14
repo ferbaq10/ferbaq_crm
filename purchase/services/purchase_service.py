@@ -11,6 +11,7 @@ from catalog.models import PurchaseStatusType
 from client.models import Client
 from opportunity.models import Opportunity
 from opportunity.services.base import BaseService
+from project.services.work_cell_scope import opportunity_access_q
 from purchase.services.interfaces import AbstractPurchaseOpportunityFactory
 
 logger = logging.getLogger(__name__)
@@ -70,7 +71,8 @@ class PurchaseService(BaseService):
             optimized_finance
         )
 
-        return self.add_filter_by_rol(user, queryset, owner_field='agent')
+        return self.add_filter_by_rol(user, queryset, owner_field='agent',
+                                      workcell_q=opportunity_access_q)
 
 
     def process_update(self, instance: Opportunity, request_data: dict) -> Opportunity:

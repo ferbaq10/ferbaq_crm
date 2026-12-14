@@ -5,6 +5,7 @@ from client.models import Client
 from client.services.interfaces import AbstractClientFactory
 from opportunity.services.base import BaseService
 from project.models import Project
+from project.services.work_cell_scope import client_access_q
 
 
 class ClientService(AbstractClientFactory, BaseService):
@@ -46,5 +47,6 @@ class ClientService(AbstractClientFactory, BaseService):
             )
         )
 
-        return self.add_filter_by_rol(user, queryset, workcell_filter_field="projects__work_cell__users",
-                                      owner_field="projects__work_cell__users")
+        return self.add_filter_by_rol(user, queryset,
+                                      workcell_q=client_access_q,
+                                      owner_q=client_access_q)
